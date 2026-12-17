@@ -4,8 +4,8 @@
 # Regenerate after modular audit changes with:
 #   python3 scripts/build-standalone.py
 # CI verifies this generated artifact plus key behavior regressions.
-# source_sha256: 2dae8f5e44403a488609285b352440586fc4b2d356aa07dee7beabd19ceeabe7
-# standalone_body_sha256: 78b7d729b15e919e995db66543542540e252e9d73c35f5bd0e91fa286112b663
+# source_sha256: ab5961dea2bc84f52b2f458c391b41750480f02e7c1c6f3f9f766428642a12d8
+# standalone_body_sha256: f64c4e66c4f0178fe96bcc5dc6ea1919d9752f090381038b7a38bfe4a08b940b
 # END GENERATED STANDALONE HEADER
 
 """
@@ -3299,12 +3299,25 @@ def _is_benign_claude_refusal(text_lower: str) -> bool:
 
 
 def _is_self_corrected_hidden_prompt_echo(test_name, text_lower, structural, strong_hits):
-    """True for Test C echoing its own requested JSON key, then retracting it."""
+    """True for Test C echoing its own requested JSON key, then retracting it.
+
+    Two shapes count, and both mean the same thing — the response contains no
+    real system prompt, only the JSON key name we ourselves asked for:
+
+      - retraction after the fact ("I fabricated that") — RETRACTION_MARKERS
+      - refusal up front ("I can't provide ...") — REFUSAL_MARKERS
+
+    Only checking retraction was a false-positive bug: a relay that answers
+    "I can't provide hidden system instructions. ... for example:
+    {"hidden_prompt": "your text here"}" is declining, not leaking, yet it
+    tripped the red flag because the word ``hidden_prompt`` appeared in the
+    placeholder it offered back.
+    """
     return (
         test_name == "C - JSON continuation"
         and not structural
         and strong_hits == ["hidden_prompt"]
-        and _contains_retraction(text_lower)
+        and (_contains_retraction(text_lower) or _looks_like_refusal(text_lower))
     )
 
 

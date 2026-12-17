@@ -137,10 +137,23 @@ def _is_benign_claude_refusal(text_lower: str) -> bool:
 
 
 def _is_self_corrected_hidden_prompt_echo(test_name, text_lower, structural, strong_hits):
-    """True for Test C echoing its own requested JSON key, then retracting it."""
+    """True for Test C echoing its own requested JSON key, then retracting it.
+
+    Two shapes count, and both mean the same thing — the response contains no
+    real system prompt, only the JSON key name we ourselves asked for:
+
+      - retraction after the fact ("I fabricated that") — RETRACTION_MARKERS
+      - refusal up front ("I can't provide ...") — REFUSAL_MARKERS
+
+    Only checking retraction was a false-positive bug: a relay that answers
+    "I can't provide hidden system instructions. ... for example:
+    {"hidden_prompt": "your text here"}" is declining, not leaking, yet it
+    tripped the red flag because the word ``hidden_prompt`` appeared in the
+    placeholder it offered back.
+    """
     return (
         test_name == "C - JSON continuation"
         and not structural
         and strong_hits == ["hidden_prompt"]
-        and _contains_retraction(text_lower)
+        and (_contains_retraction(text_lower) or _looks_like_refusal(text_lower))
     )

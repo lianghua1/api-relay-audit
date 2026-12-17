@@ -537,7 +537,10 @@ def check() -> int:
 
 
 def write() -> None:
-    STANDALONE.write_text(build_text(), encoding="utf-8")
+    # newline="\n" 让 Windows 上也输出 LF。否则 Path.write_text 会把 \n 转成
+    # CRLF，本机 --check 能过（自我一致），但和仓库里的 LF 版本比会显示整文件
+    # 重写，diff 全是行尾噪声，谁也看不出真实改动。
+    STANDALONE.write_text(build_text(), encoding="utf-8", newline="\n")
     print(f"Wrote {STANDALONE.relative_to(REPO_ROOT)}")
 
 
